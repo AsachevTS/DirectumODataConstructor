@@ -1,0 +1,13 @@
+<Application x:Class="DirectumODataConstructor.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- StartupUri намеренно не задан: окно создаёт OnStartup, иначе приложение
+         открывало бы два окна — одно из StartupUri, второе из кода. -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/DirectumODataConstructor;component/Styles/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

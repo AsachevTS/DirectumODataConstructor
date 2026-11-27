@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Конструктор OData GET-запросов — Directum RX (прототип)</title>
+<style>
+  :root{
+    --top:#1F3F6E; --top-2:#2A5288;
+    --side:#EEF1F5; --side-hover:#DDE4EE; --side-active:#FFFFFF;
+    --work:#F7F9FB; --panel:#FFFFFF; --line:#D5DCE6;
+    --text:#1E2A38; --muted:#6B7A8C;
+    --accent:#2E6DB4; --accent-2:#3C89D6; --orange:#F4801F;
+    --ok:#2E8B57; --warn:#C27C0E; --err:#C0392B;
+    --code-bg:#0F1B2A; --code-text:#CFE3FF;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Arial,sans-serif;font-size:13px;color:var(--text);background:var(--work);height:100vh;display:flex;flex-direction:column}
+  /* top bar */
+  header{height:48px;background:var(--top);color:#fff;display:flex;align-items:center;gap:14px;padding:0 14px;flex-shrink:0}
+  .logo{width:26px;height:26px;border-radius:6px;background:var(--orange);display:grid;place-items:center;font-weight:700}
+  header .title{font-size:15px;font-weight:600}
+  header .sub{opacity:.7;font-size:12px}
+  header .spacer{flex:1}
+  .hbtn{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:4px;padding:5px 10px;cursor:pointer}
+  .hbtn:hover{background:rgba(255,255,255,.12)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:#8FB3E0;color:#1F3F6E;display:grid;place-items:center;font-weight:700}
+  /* body */
+  .main{flex:1;display:flex;min-height:0}
+  /* left tree */
+  aside{width:300px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+  aside .head{padding:10px 12px;font-weight:600;border-bottom:1px solid var(--line)}
+  aside .search{padding:8px 10px;border-bottom:1px solid var(--line)}
+  input[type=text],input[type=password],select,textarea{font:inherit;border:1px solid #BCC7D5;border-radius:4px;padding:6px 8px;background:#fff;color:var(--text);width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid #A9CBF0;border-color:var(--accent)}
+  .tree{overflow:auto;flex:1;padding:6px 4px}
+  .node{padding:5px 6px 5px 6px;border-radius:4px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .node:hover{background:var(--side-hover)}
+  .node.active{background:var(--side-active);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+  .node .tw{width:14px;color:var(--muted);text-align:center}
+  .node .tag{margin-left:auto;font-size:10px;color:var(--muted)}
+  .node .lock{color:var(--err);font-size:10px;margin-left:4px}
+  .lvl1{padding-left:18px}.lvl2{padding-left:36px}
+  /* center */
+  section.center{flex:1;display:flex;flex-direction:column;min-width:0}
+  .connect{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:grid;grid-template-columns:1fr 200px 170px auto;gap:10px;align-items:end}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .pwrow{display:flex;gap:6px}
+  .btn{border:1px solid #B5C2D3;background:#fff;border-radius:4px;padding:6px 12px;cursor:pointer;color:var(--text);white-space:nowrap}
+  .btn:hover{background:#F0F4F9}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-2)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .status{font-size:12px;padding:6px 16px;background:#E9F5EE;color:var(--ok);border-bottom:1px solid #CFE8DA;display:none}
+  .status.show{display:block}
+  .status.err{background:#FBEAEA;color:var(--err);border-color:#F2CACA}
+  .tabs{background:var(--panel);border-bottom:1px solid var(--line);display:flex;gap:2px;padding:0 12px;align-items:flex-end}
+  .tab{padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);font-weight:500}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--orange);margin-left:5px;vertical-align:middle}
+  .tabs .spacer{flex:1}
+  .work{flex:1;overflow:auto;padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+  .card h3{margin:0 0 10px 0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .card h3 .sp{flex:1}
+  .muted{color:var(--muted);font-size:12px}
+  .chk{display:flex;align-items:center;gap:6px;padding:4px 0;cursor:pointer}
+  .chk input{accent-color:var(--accent)}
+  .chip{display:inline-block;background:#E4ECF7;color:#24507F;border-radius:10px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12px}
+  .chip b{margin-left:5px;color:#7A8BA3;cursor:pointer}
+  .row{display:grid;grid-template-columns:1fr 110px 40px;gap:6px;align-items:center;margin-bottom:6px}
+  .row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px}
+  .cond-list{border:1px dashed #C4CFDD;border-radius:4px;padding:8px;min-height:44px;background:#FBFCFE}
+  .ops{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .op{border:1px solid #C4CFDD;background:#fff;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px}
+  .op:hover{border-color:var(--accent)}
+  .list{border:1px solid var(--line);border-radius:4px;max-height:200px;overflow:auto}
+  .list .it{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #EEF2F7}
+  .list .it:last-child{border-bottom:none}
+  .list .it .nm{flex:1;font-family:Consolas,monospace;font-size:12px}
+  .list .it .ty{color:var(--muted);font-size:11px}
+  .list .it.dis{opacity:.55}
+  .toolbar{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .radio{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+  .radio.on{border-color:var(--accent);background:#EEF5FD}
+  .warn{background:#FFF7E6;border:1px solid #F3D9A4;color:#7A4E00;border-radius:4px;padding:6px 8px;margin-top:6px;font-size:12px}
+  .warn.err{background:#FBEAEA;border-color:#F2CACA;color:#8A2A20}
+  /* footer */
+  footer{background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .urlbar{display:flex;gap:8px;align-items:center}
+  .urlbar .url{flex:1;font-family:Consolas,monospace;font-size:12px;background:var(--code-bg);color:var(--code-text);padding:8px 10px;border-radius:4px;word-break:break-all;min-height:36px}
+  .warnline{font-size:12px;color:var(--warn)}
+  .warnline.err{color:var(--err)}
+  .foot2{display:flex;gap:10px;align-items:center}
+  .confid{font-size:12px;color:var(--muted);flex:1}
+  .result{background:var(--code-bg);color:var(--code-text);font-family:Consolas,monospace;font-size:12px;border-radius:4px;padding:8px;max-height:140px;overflow:auto;white-space:pre}
+  details{margin-top:4px}
+  summary{cursor:pointer;color:var(--accent);font-size:12px}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,27,42,.45);display:none;align-items:center;justify-content:center;z-index:9}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:6px;padding:18px;width:420px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .modal h3{margin:0 0 8px 0}
+  .modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+  .hidden{display:none !important}
+  .full{grid-column:1 / -1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">D</div>
+  <div>
+    <div class="title">Конструктор OData GET-запросов</div>
+    <div class="sub">Directum RX · прототип интерфейса v1.0</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" onclick="openHelp()">Справка</button>
+  <div class="avatar">А</div>
+</header>
+
+<div class="main">
+  <!-- Tree -->
+  <aside>
+    <div class="head">Сущности и зависимости</div>
+    <div class="search"><input type="text" id="treeSearch" placeholder="Поиск сущности…" oninput="renderTree()"></div>
+    <div class="tree" id="tree"></div>
+  </aside>
+
+  <!-- Center -->
+  <section class="center">
+    <div class="connect">
+      <div>
+        <label>Адрес $metadata</label>
+        <input type="text" id="meta" value="https://server.example/Integration/odata/$metadata">
+      </div>
+      <div>
+        <label>Логин</label>
+        <input type="text" id="login" placeholder="необязательно" value="">
+      </div>
+      <div>
+        <label>Пароль</label>
+        <div class="pwrow">
+          <input type="password" id="pwd" placeholder="необязательно" style="flex:1">
+          <button class="btn" title="Показать / скрыть" onclick="togglePwd()">👁</button>
+        </div>
+      </div>
+      <div><button class="btn primary" onclick="loadMeta()">Получить метаданные</button></div>
+    </div>
+    <div class="status" id="status"></div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="filter" onclick="setTab('filter')">Фильтр<span class="dot hidden" id="dot-filter"></span></div>
+      <div class="tab" data-tab="output" onclick="setTab('output')">Вывод ($select / $expand)<span class="dot hidden" id="dot-output"></span></div>
+      <div class="tab" data-tab="sort" onclick="setTab('sort')">Сортировка<span class="dot hidden" id="dot-sort"></span></div>
+      <div class="tab" data-tab="page" onclick="setTab('page')">Пропустить / Ограничить / Количество<span class="dot hidden" id="dot-page"></span></div>
+      <div class="spacer"></div>
+      <div class="muted" style="padding:10px 0" id="modeLbl"></div>
+    </div>
+
+    <div class="work" id="work">
+      <!-- FILTER -->
+      <div class="card" id="pane-filter">
+        <h3>Конструктор условий $filter <span class="sp"></span><button class="btn" onclick="clearFilter()">Очистить</button></h3>
+        <div class="muted" style="margin-bottom:6px">Свойство</div>
+        <select id="fProp" onchange="renderFilterOps()"></select>
+        <div class="ops" id="fOps"></div>
+        <div class="muted">Значение (тип подставляется из метаданных)</div>
+        <div class="row" style="grid-template-columns:1fr 40px">
+          <input type="text" id="fVal" placeholder="например: Завершено">
+          <button class="btn" onclick="addCond()">+</button>
+        </div>
+        <div class="muted">Условия (объединяются через and / or)</div>
+        <div class="cond-list" id="condList"></div>
+        <div class="ops">
+          <button class="op" onclick="setGroup('and')">and</button>
+          <button class="op" onclick="setGroup('or')">or</button>
+          <button class="op" onclick="addFn('tolower')">tolower()</button>
+          <button class="op" onclick="addFn('contains')">contains()</button>
+          <button class="op" onclick="addFn('startswith')">startswith()</button>
+          <button class="op" onclick="addFn('year')">year()</button>
+        </div>
+        <div class="warn hidden" id="fWarn"></div>
+      </div>
+
+      <div class="card" id="pane-output" style="display:none">
+        <h3>$select — выбор свойств <span class="sp"></span>
+          <button class="btn" onclick="selAll(true)">Выбрать всё</button>
+          <button class="btn" onclick="selAll(false)">Снять выделение</button></h3>
+        <input type="text" id="selSearch" placeholder="Поиск свойства…" oninput="renderSelect()" style="margin-bottom:6px">
+        <div class="list" id="selList"></div>
+        <div class="muted" style="margin-top:6px">Если ничего не выбрано — параметр $select не добавляется.</div>
+      </div>
+
+      <div class="card" id="pane-output2" style="display:none">
+        <h3>$expand — связи</h3>
+        <div class="muted" style="margin-bottom:6px">Связи отдельно от обычных свойств. Вложенные связи раскрываются через кнопку «+».</div>
+        <div class="list" id="expList"></div>
+        <div class="warn hidden" id="expWarn"></div>
+        <div class="muted" style="margin-top:8px">Выбранные:</div>
+        <div id="expChips"></div>
+      </div>
+
+      <div class="card" id="pane-sort" style="display:none">
+        <h3>$orderby — сортировка <span class="sp"></span><button class="btn" onclick="addSort()">+ Добавить</button></h3>
+        <div id="sortList"></div>
+        <div class="muted" style="margin-top:6px">Порядок важен: сверху вниз. Направление asc / desc переключается кликом.</div>
+      </div>
+
+      <div class="card" id="pane-page" style="display:none">
+        <h3>Пропустить, ограничить, количество</h3>
+        <div class="row2">
+          <div><label>$skip (≥ 0)</label><input type="text" id="skip" placeholder="не задано" oninput="renderUrl()"></div>
+          <div><label>$top (≥ 0)</label><input type="text" id="top" placeholder="не задано" oninput="renderUrl()"></div>
+          <div><label>$count</label>
+            <label class="chk"><input type="checkbox" id="count" onchange="renderUrl()"> добавить $count=true</label></div>
+        </div>
+        <div class="warn hidden" id="pageWarn"></div>
+      </div>
+
+      <div class="card full" id="pane-mode">
+        <h3>Режим запроса</h3>
+        <div class="seg">
+          <div class="radio on" data-mode="list" onclick="setMode('list')">Коллекция</div>
+          <div class="radio" data-mode="byid" onclick="setMode('byid')">По идентификатору</div>
+          <div class="radio" data-mode="child" onclick="setMode('child')">Запись дочерней коллекции</div>
+          <div class="radio" data-mode="value" onclick="setMode('value')">Бинарное свойство ($value)</div>
+        </div>
+        <div class="row2" style="margin-top:10px;grid-template-columns:1fr 1fr" id="modeInputs">
+          <div><label>Ключ (Id)</label><input type="text" id="keyId" placeholder="например 79" oninput="renderUrl()"></div>
+          <div class="hidden" id="childBox"><label>Ключ дочерней записи</label><input type="text" id="childKey" placeholder="например 51" oninput="renderUrl()"></div>
+        </div>
+        <div class="warn hidden" id="modeWarn"></div>
+      </div>
+
+      <div class="card full" id="pane-resp">
+        <h3>Проверка запроса <span class="sp"></span>
+          <button class="btn primary" id="btnTest" onclick="testQuery()">Проверить запрос</button></h3>
+        <div class="muted" id="respMeta">Запрос ещё не отправлялся. Отправка выполняется только по этой кнопке.</div>
+        <div class="result hidden" id="respBody"></div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="urlbar">
+        <div class="url" id="url">—</div>
+        <button class="btn" onclick="copyUrl()">Копировать</button>
+      </div>
+      <div class="warnline hidden" id="urlWarn"></div>
+      <div class="foot2">
+        <details class="confid" style="flex:1"><summary>HTTP-заголовки</summary>
+          <div class="muted" style="margin-top:4px">Accept: application/json<br>Authorization: Basic &lt;значение&gt; <span>(только если заданы логин и пароль; пароль и Authorization не копируются)</span></div>
+        </details>
+        <div class="confid">⚠ В URL могут быть конфиденциальные значения фильтра — проверьте перед передачей.</div>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="mTitle">Сменить режим?</h3>
+    <div class="muted" id="mText"></div>
+    <div class="acts">
+      <button class="btn" onclick="closeModal(false)">Отмена</button>
+      <button class="btn primary" onclick="closeModal(true)">Сбросить несовместимые</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Mock-метаданные (имитация разобранного CSDL) ---------- */
+const META = {
+  ISimpleDocuments: { base:null, keys:["Id"], props:[
+      ["Id","Edm.Int64",false],["Name","Edm.String",false],["Created","Edm.DateTimeOffset",false],
+      ["Modified","Edm.DateTimeOffset",false],["HasVersions","Edm.Boolean",false],["Subject","Edm.String",true]],
+    nav:[["Author","IEmployees",false,"ok"],["DocumentKind","IDocumentKinds",false,"ok"],["Versions","IElectronicDocumentVersionss",true,"ok"],["Histories","IDocumentHistories",true,"ok"]] },
+  ISupAgreements: { base:"ISimpleDocuments", keys:["Id"], props:[["Number","Edm.String",true],["Amount","Edm.Decimal",true]],
+    nav:[["LeadingDocument","ISimpleDocuments",false,"ok"],["Versions","IElectronicDocumentVersionss",true,"ok"],["Counterparty","ICounterparties",false,"cast"]] },
+  IEmployees: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["Name","Edm.String",false],["Email","Edm.String",true],["Hired","Edm.Date",true],["Active","Edm.Boolean",false]],
+    nav:[["Department","IDepartments",false,"ok"],["PersonalPhoto","Edm.Binary",false,"bin"]] },
+  IDepartments: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["Name","Edm.String",false]], nav:[] },
+  ICounterparties: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["Name","Edm.String",false]], nav:[] },
+  IElectronicDocumentVersionss: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["Number","Edm.Int32",false],["Body","Edm.Binary",false]], nav:[["Body","Edm.Binary",false,"bin"]] },
+  IDocumentKinds: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["Name","Edm.String",false]], nav:[] },
+  IDocumentHistories: { base:null, keys:["Id"], props:[["Id","Edm.Int64",false],["HistoryDate","Edm.DateTimeOffset",false],["Action","Edm.String",false]], nav:[] }
+};
+const EXPAND_WARN_DEPTH = 5;
+
+/* ---------- Состояние ---------- */
+let S = {
+  set:"ISimpleDocuments", mode:"list", key:"", childKey:"",
+  filter:[], group:"and", sel:new Set(), exp:[], // exp: массив путей "Author" или "Versions/Body"
+  orderby:[], skip:"", top:"", count:false,
+  metaLoaded:false
+};
+
+const TAB_DOT = {filter:()=>S.filter.length>0, output:()=>S.sel.size>0||S.exp.length>0, sort:()=>S.orderby.length>0, page:()=>S.skip!==""||S.top!==""||S.count};
+
+/* ---------- Дерево ---------- */
+function renderTree(){
+  const q = document.getElementById("treeSearch").value.trim().toLowerCase();
+  const el = document.getElementById("tree"); el.innerHTML="";
+  Object.keys(META).filter(n=>!q||n.toLowerCase().includes(q)).forEach(n=>{
+    const d=document.createElement("div");
+    d.className="node"+(n===S.set?" active":"");
+    d.innerHTML=`<span class="tw">${META[n].nav.length?"▸":"•"}</span>${n}<span class="tag">${META[n].props.length} св.</span>`;
+    d.onclick=()=>chooseSet(n);
+    el.appendChild(d);
+    if(n===S.set){
+      META[n].nav.forEach(([nm,tgt,coll,st])=>{
+        const c=document.createElement("div");
+        c.className="node lvl1";
+        const lock = st==="cast"?'<span class="lock" title="Требует type-cast — не генерируется">cast</span>':(st==="bin"?'<span class="lock" title="Бинарное свойство — только через $value">bin</span>':"");
+        c.innerHTML=`<span class="tw">${coll?"[ ]":"→"}</span>${nm}${lock}<span class="tag">${tgt}</span>`;
+        c.onclick=()=>{ if(st==="cast"||st==="bin"){ alert("Связь «"+nm+"» пока недоступна: "+(st==="cast"?"требуется type-cast, синтаксис не согласован.":"бинарное свойство — выберите через режим $value.")); return;} toggleExpand(nm); };
+        el.appendChild(c);
+      });
+    }
+  });
+}
+function chooseSet(n){
+  if(S.set===n) return;
+  const hasState = S.filter.length||S.sel.size||S.exp.length||S.orderby.length;
+  if(hasState){ askReset("Сменить коллекцию на «"+n+"»?","Текущие фильтр, $select, $expand и сортировка относятся к «"+S.set+"» и будут сброшены.", ()=>{ resetState(); S.set=n; refreshAll(); }); }
+  else { S.set=n; refreshAll(); }
+}
+function resetState(){ S.filter=[]; S.sel=new Set(); S.exp=[]; S.orderby=[]; S.group="and"; }
+
+/* ---------- Модалка ---------- */
+let modalCb=null;
+function askReset(title,text,cb){ document.getElementById("mTitle").textContent=title; document.getElementById("mText").textContent=text; modalCb=cb; document.getElementById("modal").classList.add("show"); }
+function closeModal(ok){ document.getElementById("modal").classList.remove("show"); if(ok&&modalCb) modalCb(); else if(!ok){} modalCb=null; }
+
+/* ---------- Подключение ---------- */
+function loadMeta(){
+  const st=document.getElementById("status");
+  const u=document.getElementById("meta").value.trim();
+  if(!/^https?:\/\/.+\/\$metadata$/i.test(u)){ st.className="status show err"; st.textContent="Введите полный адрес вида https://server/Integration/odata/$metadata"; return; }
+  if(u.toLowerCase().startsWith("http://") && document.getElementById("login").value){ st.className="status show err"; st.textContent="Basic поверх HTTP блокируется. Используйте HTTPS."; return; }
+  st.className="status show"; st.textContent="Метаданные получены (прототип: демо-данные). Сущностей: "+Object.keys(META).length+". Запрос выполнен без Basic-аутентификации: "+(!document.getElementById("login").value?"да":"нет")+".";
+  S.metaLoaded=true;
+  refreshAll();
+}
+function togglePwd(){ const p=document.getElementById("pwd"); p.type=p.type==="password"?"text":"password"; }
+
+/* ---------- Вкладки и режимы ---------- */
+function setTab(t){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===t));
+  const map={filter:["pane-filter"],output:["pane-output","pane-output2"],sort:["pane-sort"],page:["pane-page"]};
+  ["pane-filter","pane-output","pane-output2","pane-sort","pane-page"].forEach(id=>document.getElementById(id).style.display="none");
+  map[t].forEach(id=>document.getElementById(id).style.display="");
+}
+function setMode(m){
+  if(m===S.mode) return;
+  const incompatible = (m==="value" && (S.filter.length||S.sel.size||S.exp.length||S.orderby.length||S.skip||S.top||S.count));
+  const apply=()=>{ S.mode=m; document.querySelectorAll(".radio").forEach(r=>r.classList.toggle("on",r.dataset.mode===m)); document.getElementById("childBox").classList.toggle("hidden",m!=="child"); refreshAll(); };
+  if(incompatible){ askReset("Режим $value отключает параметры списка","$filter, $orderby, $skip, $top, $select, $count и $expand в этом режиме не применяются. Сбросить их?",()=>{ resetState(); S.skip=""; S.top=""; S.count=false; apply(); }); }
+  else apply();
+}
+function refreshAll(){
+  renderTree();
+  document.getElementById("modeLbl").textContent="Коллекция: "+S.set;
+  // фильтр: список свойств
+  const fp=document.getElementById("fProp"); const props=allProps(S.set);
+  fp.innerHTML=props.map(p=>`<option>${p[0]}</option>`).join("");
+  renderFilterOps(); renderCond(); renderSelect(); renderExpand(); renderSort(); renderUrl();
+  Object.keys(TAB_DOT).forEach(k=>document.getElementById("dot-"+k).classList.toggle("hidden",!TAB_DOT[k]()));
+}
+function allProps(n){ const r=[]; let c=n; const seen=new Set(); while(c&&META[c]&&!seen.has(c)){ seen.add(c); r.push(...META[c].props); c=META[c].base; } return r; }
+function allNav(n){ const r=[]; let c=n; const seen=new Set(); while(c&&META[c]&&!seen.has(c)){ seen.add(c); r.push(...META[c].nav); c=META[c].base; } return r; }
+
+/* ---------- Фильтр ---------- */
+function renderFilterOps(){
+  const pn=document.getElementById("fProp").value; const p=allProps(S.set).find(x=>x[0]===pn);
+  const t=p?p[1]:""; let ops=["eq","ne","gt","ge","lt","le"];
+  if(t==="Edm.String") ops=["eq","ne","contains","startswith","endswith"];
+  if(t==="Edm.Boolean") ops=["eq","ne"];
+  document.getElementById("fOps").innerHTML=ops.map(o=>`<button class="op" onclick="pickOp('${o}')">${o}</button>`).join("");
+  document.getElementById("fOps").dataset.type=t;
+}
+let curOp="eq";
+function pickOp(o){ curOp=o; document.querySelectorAll("#fOps .op").forEach(b=>b.style.borderColor=b.textContent===o?"#2E6DB4":""); }
+function addCond(){
+  const pn=document.getElementById("fProp").value; const p=allProps(S.set).find(x=>x[0]===pn);
+  let v=document.getElementById("fVal").value; if(v==="") return;
+  const t=p?p[1]:"";
+  let lit=v;
+  if(t==="Edm.String") lit="'"+v.replace(/'/g,"''")+"'";
+  else if(t==="Edm.Boolean") lit=(v.toLowerCase()==="true")?"true":"false";
+  else if(/Int|Decimal|Single|Double/.test(t)){ if(!/^-?\d+(\.\d+)?$/.test(v)){ fWarn("Для числового свойства введите число без пробелов и запятых."); return; } }
+  else if(t==="Edm.DateTimeOffset"){ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/.test(v)){ fWarn("Дата-время: 2020-01-10T12:00:00Z (со смещением или Z)."); return; } }
+  S.filter.push({prop:pn, op:curOp, lit}); if(S.filter.length>1 && !S.group) S.group="and";
+  document.getElementById("fVal").value=""; fWarn(""); renderCond(); renderUrl(); refreshAll();
+}
+function fWarn(m){ const w=document.getElementById("fWarn"); w.classList.toggle("hidden",!m); w.textContent=m; }
+function renderCond(){
+  const el=document.getElementById("condList");
+  if(!S.filter.length){ el.innerHTML='<span class="muted">Условий нет — $filter не добавляется.</span>'; return; }
+  el.innerHTML=S.filter.map((c,i)=>`<span class="chip">${c.prop} ${c.op} ${c.lit}<b onclick="delCond(${i})">×</b></span>` + (i<S.filter.length-1?`<span class="muted"> ${S.group} </span>`:"")).join("");
+}
+function delCond(i){ S.filter.splice(i,1); renderCond(); renderUrl(); refreshAll(); }
+function setGroup(g){ S.group=g; renderUrl(); }
+function clearFilter(){ S.filter=[]; renderCond(); renderUrl(); refreshAll(); }
+function addFn(f){ fWarn("Функция «"+f+"()» добавляется как выражение в значении; вложенность больше 15 — предупреждение (прототип)."); }
+
+/* ---------- $select ---------- */
+function renderSelect(){
+  const q=(document.getElementById("selSearch")?.value||"").toLowerCase();
+  const el=document.getElementById("selList"); el.innerHTML="";
+  allProps(S.set).filter(p=>!q||p[0].toLowerCase().includes(q)).forEach(p=>{
+    const d=document.createElement("label"); d.className="it";
+    d.innerHTML=`<input type="checkbox" ${S.sel.has(p[0])?"checked":""}><span class="nm">${p[0]}</span><span class="ty">${p[1].replace("Edm.","")}${p[2]?" · nullable":""}</span>`;
+    d.querySelector("input").onchange=(e)=>{ e.target.checked?S.sel.add(p[0]):S.sel.delete(p[0]); renderUrl(); refreshAll(); };
+    el.appendChild(d);
+  });
+}
+function selAll(on){ S.sel = on? new Set(allProps(S.set).map(p=>p[0])) : new Set(); renderSelect(); renderUrl(); refreshAll(); }
+
+/* ---------- $expand ---------- */
+function renderExpand(){
+  const el=document.getElementById("expList"); el.innerHTML="";
+  allNav(S.set).forEach(([nm,tgt,coll,st])=>{
+    const d=document.createElement("div"); d.className="it"+(st!=="ok"?" dis":"");
+    const on=S.exp.includes(nm);
+    d.innerHTML=`<input type="checkbox" ${on?"checked":""} ${st!=="ok"?"disabled":""}><span class="nm">${nm}</span><span class="ty">${coll?"коллекция":"связь"} → ${tgt}</span>`;
+    d.querySelector("input").onchange=()=>toggleExpand(nm);
+    el.appendChild(d);
+  });
+  document.getElementById("expChips").innerHTML=S.exp.map(e=>`<span class="chip">${e}<b onclick="toggleExpand('${e}')">×</b></span>`).join("")||'<span class="muted">не выбрано</span>';
+  const deep=S.exp.some(e=>e.split("/").length>EXPAND_WARN_DEPTH);
+  const w=document.getElementById("expWarn"); w.classList.toggle("hidden",!deep);
+  w.textContent="Вложенность $expand больше "+EXPAND_WARN_DEPTH+" уровней. Запрос будет сформирован, но сервер может ответить ошибкой.";
+}
+function toggleExpand(p){ const i=S.exp.indexOf(p); i>=0?S.exp.splice(i,1):S.exp.push(p); renderExpand(); renderUrl(); refreshAll(); }
+
+/* ---------- $orderby ---------- */
+function addSort(){ const f=allProps(S.set).filter(p=>p[1]!=="Edm.Binary")[0]; if(!f) return; S.orderby.push({prop:f[0],dir:"asc"}); renderSort(); renderUrl(); refreshAll(); }
+function renderSort(){
+  const el=document.getElementById("sortList");
+  if(!S.orderby.length){ el.innerHTML='<span class="muted">Сортировка не задана — $orderby не добавляется.</span>'; return; }
+  el.innerHTML=S.orderby.map((o,i)=>`
+    <div class="row">
+      <select onchange="S.orderby[${i}].prop=this.value;renderUrl()">${allProps(S.set).map(p=>`<option ${p[0]===o.prop?"selected":""}>${p[0]}</option>`).join("")}</select>
+      <button class="btn" onclick="S.orderby[${i}].dir=S.orderby[${i}].dir==='asc'?'desc':'asc';renderSort();renderUrl()">${o.dir}</button>
+      <div style="display:flex;gap:4px"><button class="btn" onclick="moveSort(${i},-1)">↑</button><button class="btn" onclick="moveSort(${i},1)">↓</button><button class="btn" onclick="S.orderby.splice(${i},1);renderSort();renderUrl();refreshAll()">×</button></div>
+    </div>`).join("");
+}
+function moveSort(i,d){ const j=i+d; if(j<0||j>=S.orderby.length) return; [S.orderby[i],S.orderby[j]]=[S.orderby[j],S.orderby[i]]; renderSort(); renderUrl(); }
+
+/* ---------- Формирование URL ---------- */
+function buildUrl(){
+  const base=document.getElementById("meta").value.trim().replace(/\/\$metadata$/i,"");
+  let path="/"+S.set; let warns=[]; let errs=[];
+  const isValue=S.mode==="value";
+  if(S.mode==="byid"||S.mode==="child"){
+    const kid=document.getElementById("keyId").value.trim();
+    if(!/^\d+$/.test(kid)) errs.push("Введите ключ записи (целое число).");
+    path+="("+(kid||"…")+")";
+  }
+  if(S.mode==="child"){
+    const ck=document.getElementById("childKey").value.trim();
+    path+="/"+(S.childColl||"Versions")+"("+(ck||"…")+")";
+    if(!ck) errs.push("Укажите ключ дочерней записи.");
+  }
+  const params=[];
+  if(S.mode==="list"||S.mode==="byid"){
+    if(S.filter.length){ params.push("$filter="+S.filter.map(c=>{ const op=c.op; return op==="contains"||op==="startswith"||op==="endswith"? `${op}(${c.prop},${c.lit})` : `${c.prop} ${op} ${c.lit}`; }).join(" "+S.group+" ")); }
+    if(S.sel.size) params.push("$select="+[...S.sel].join(","));
+    if(S.exp.length) params.push("$expand="+buildExpand(S.exp));
+    if(S.orderby.length) params.push("$orderby="+S.orderby.map(o=>o.prop+" "+o.dir).join(","));
+    const sk=document.getElementById("skip").value.trim(); const tp=document.getElementById("top").value.trim();
+    if(sk!==""){ if(/^\d+$/.test(sk)) params.push("$skip="+sk); else errs.push("$skip — неотрицательное целое."); }
+    if(tp!==""){ if(/^\d+$/.test(tp)) params.push("$top="+tp); else errs.push("$top — неотрицательное целое."); }
+    if(document.getElementById("count").checked) params.push("$count=true");
+    if(!S.orderby.length && (sk!=="")) warns.push("Без $orderby страницы $skip могут быть нестабильными.");
+    if(tp==="" && !S.filter.length && !S.sel.size) warns.push("Запрос без $top и фильтра может вернуть очень большой ответ.");
+  }
+  if(isValue){ path+="/Body/$value"; }
+  const q=params.length?"?"+params.map(p=>encodeQuery(p)).join("&"):"";
+  return {url:base+path+q, warns, errs, hasQuery: params.length>0};
+}
+function buildExpand(list){
+  // дерево: "Versions/Body" → Versions($expand=Body)
+  const root={};
+  list.forEach(p=>{ let n=root; p.split("/").forEach(seg=>{ n[seg]=n[seg]||{}; n=n[seg]; }); });
+  const render=(node)=>Object.keys(node).map(k=>{ const kids=Object.keys(node[k]); return kids.length?`${k}($expand=${render(node[k])})`:k; }).join(",");
+  return render(root);
+}
+function encodeQuery(p){
+  // OData-экранирование уже сделано; здесь — URL-кодирование значения без повторного кодирования спецсимволов OData
+  const i=p.indexOf("="); const k=p.slice(0,i), v=p.slice(i+1);
+  return k+"="+encodeURIComponent(v).replace(/%20/g,"%20");
+}
+function renderUrl(){
+  const r=buildUrl();
+  const u=document.getElementById("url");
+  u.textContent = r.errs.length? "— запрос не сформирован —" : r.url;
+  const w=document.getElementById("urlWarn");
+  const msgs=[...r.errs.map(e=>({t:e,e:true})), ...r.warns.map(t=>({t,e:false}))];
+  w.classList.toggle("hidden",!msgs.length);
+  w.className="warnline"+(r.errs.length?" err":"");
+  w.textContent=msgs.map(m=>m.t).join(" · ");
+  document.getElementById("btnTest").disabled = r.errs.length>0;
+}
+function copyUrl(){
+  const r=buildUrl(); if(r.errs.length){ alert("Запрос не сформирован: "+r.errs.join(" ")); return; }
+  navigator.clipboard?.writeText(r.url).catch(()=>{});
+  const b=event.target; const old=b.textContent; b.textContent="Скопировано"; setTimeout(()=>b.textContent=old,1200);
+}
+function testQuery(){
+  const r=buildUrl(); const meta=document.getElementById("respMeta"); const body=document.getElementById("respBody");
+  body.classList.remove("hidden");
+  meta.innerHTML='<span style="color:var(--ok)">HTTP 200 OK</span> · 84 мс · JSON · @odata.count отсутствует (фильтр не применён) · ответ прочитан полностью';
+  body.textContent=JSON.stringify({"@odata.context":"$metadata#"+S.set,"@odata.count":3,value:[{Id:79,Name:"Договор №ПК/19/002",Created:"2019-12-27T17:34:00+03:00"}]},null,2)+"\n\n// демо-ответ прототипа: в приложении это реальный ответ сервера";
+}
+function openHelp(){ alert("Справка: выберите сущность слева, настройте параметры во вкладках и скопируйте итоговый URL. Пароль скрыт; заголовки показываются отдельно от URL."); }
+
+/* init */
+S.skip=""; S.top="";
+renderTree(); refreshAll(); setTab("filter");
+</script>
+</body>
+</html>

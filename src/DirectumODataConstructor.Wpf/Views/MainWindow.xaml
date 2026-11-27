@@ -1,0 +1,577 @@
+<Window x:Class="DirectumODataConstructor.Wpf.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:DirectumODataConstructor.ViewModels;assembly=DirectumODataConstructor.ViewModels"
+        xmlns:q="clr-namespace:DirectumODataConstructor.ViewModels.Query;assembly=DirectumODataConstructor.ViewModels"
+        xmlns:t="clr-namespace:DirectumODataConstructor.ViewModels.Tree;assembly=DirectumODataConstructor.ViewModels"
+        xmlns:cv="clr-namespace:DirectumODataConstructor.Wpf.Converters"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="Directum RX — конструктор OData-запросов"
+        Height="860" Width="1440"
+        MinHeight="620" MinWidth="1100"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13"
+        Background="{StaticResource WorkBrush}"
+        Foreground="{StaticResource TextBrush}"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <!-- Пункт дерева навигации: чекбокс $expand + тип цели -->
+        <HierarchicalDataTemplate DataType="{x:Type q:NavigationItemViewModel}" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
+                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock Text="{Binding Name}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                <Border Style="{StaticResource Badge}" Background="Transparent" Margin="6,0,0,0">
+                    <TextBlock Text="{Binding TargetTypeShortName}" Style="{StaticResource BadgeText}"
+                               Foreground="{StaticResource MutedBrush}"/>
+                </Border>
+            </StackPanel>
+        </HierarchicalDataTemplate>
+
+        <!-- Узел дерева наборов сущностей -->
+        <HierarchicalDataTemplate DataType="{x:Type t:TreeNodeViewModel}" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Glyph}" Margin="0,0,5,0" VerticalAlignment="Center"
+                           Foreground="{StaticResource OrangeBrush}"/>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="6,0,0,0"
+                           VerticalAlignment="Center" FontSize="11"/>
+            </StackPanel>
+        </HierarchicalDataTemplate>
+
+        <!-- Свойство в списке $select -->
+        <DataTemplate DataType="{x:Type q:PropertyItemViewModel}">
+            <Grid Margin="0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                          VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding ToolTip}"
+                           FontFamily="Consolas" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Style="{StaticResource Badge}">
+                    <TextBlock Text="{Binding Badge}" Style="{StaticResource BadgeText}"/>
+                </Border>
+                <Button Grid.Column="3" Content="↑" Style="{StaticResource RemoveButton}"
+                        Foreground="{StaticResource AccentBrush}" ToolTip="Добавить в $orderby"
+                        Padding="6,0" Margin="4,0,0,0"
+                        Click="AddOrderByFromProperty_Click"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Правило $filter -->
+        <DataTemplate DataType="{x:Type q:FilterRuleViewModel}">
+            <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource LineBrush}" Padding="0,5">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.4*"/>
+                            <ColumnDefinition Width="1.1*"/>
+                            <ColumnDefinition Width="1.6*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <ComboBox Grid.Column="0" Margin="0,0,4,0"
+                                  ItemsSource="{Binding DataContext.Editor.FilterableProperties,
+                                                RelativeSource={RelativeSource AncestorType=Window}}"
+                                  IsEditable="True"
+                                  Text="{Binding Property, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                        <ComboBox Grid.Column="1" Margin="0,0,4,0"
+                                  ItemsSource="{Binding DataContext.Editor.FilterOperators,
+                                                RelativeSource={RelativeSource AncestorType=Window}}"
+                                  SelectedItem="{Binding Operator, Mode=TwoWay}"/>
+
+                        <TextBox Grid.Column="2" Margin="0,0,4,0"
+                                 Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Значение. Литерал OData строится по типу свойства: строки и даты берутся в кавычки, числа и логические — как есть."/>
+
+                        <Button Grid.Column="3" Style="{StaticResource RemoveButton}"
+                                Click="RemoveFilterRule_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource ErrBrush}"
+                               FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding Error, Converter={StaticResource EmptyStringToVis}}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Строка $orderby -->
+        <DataTemplate DataType="{x:Type q:OrderByRowViewModel}">
+            <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource LineBrush}" Padding="0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding Property}" FontFamily="Consolas"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                    <CheckBox Grid.Column="1" Content="по убыванию" Margin="8,0"
+                              IsChecked="{Binding Descending, Mode=TwoWay}" VerticalAlignment="Center"/>
+
+                    <Button Grid.Column="2" Style="{StaticResource RemoveButton}"
+                            Click="RemoveOrderBy_Click"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Поле ключа для запроса по идентификатору -->
+        <DataTemplate DataType="{x:Type q:KeyFieldViewModel}">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Name}" FontFamily="Consolas"
+                           MinWidth="120" VerticalAlignment="Center"/>
+                <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{Binding EdmType}"/>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Заголовок ===================== -->
+        <Border Grid.Row="0" Padding="16,10">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="{StaticResource TopColor}" Offset="0"/>
+                    <GradientStop Color="{StaticResource Top2Color}" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="{StaticResource OrangeBrush}" CornerRadius="3"
+                        Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <TextBlock Text="@" Foreground="White" FontWeight="Bold" FontSize="15"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Конструктор OData-запросов Directum RX" Foreground="White"
+                               FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="Сборка GET-запроса по метаданным $metadata: $select, $expand, $filter, $orderby, $skip, $top, $count"
+                               Foreground="#BFD3EC" FontSize="11"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Установить на компьютер" Style="{StaticResource HeaderButton}"
+                            Command="{Binding InstallCommand}" Margin="0,0,8,0"
+                            ToolTip="Развернуть приложение в папку пользователя и создать ярлык на рабочем столе"/>
+                    <Border Background="#33FFFFFF" CornerRadius="3" Padding="8,4" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding MetadataSummary}" Foreground="White" FontSize="11"/>
+                    </Border>
+                    <TextBlock Text="Загрузка…" Foreground="#FFD9A3" FontSize="11" VerticalAlignment="Center"
+                               Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===================== Рабочая область ===================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330" MinWidth="260"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*" MinWidth="520"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Левая колонка: подключение и дерево ===== -->
+            <Border Grid.Column="0" Background="{StaticResource SideBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="Подключение" Style="{StaticResource SectionTitle}"/>
+
+                        <TextBlock Text="Адрес $metadata" Style="{StaticResource Muted}" Margin="0,0,0,2"/>
+                        <TextBox Text="{Binding Connection.MetadataUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Например: https://rx.example.ru/odata/$metadata"/>
+
+                        <TextBlock Text="{Binding Connection.AddressHint}" Style="{StaticResource Muted}"
+                                   Margin="0,3,0,0" FontSize="11"
+                                   Visibility="{Binding Connection.AddressHint, Converter={StaticResource EmptyStringToVis}}"/>
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Пользователь" Style="{StaticResource Muted}" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding Connection.Login, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Оставьте пустым для анонимного доступа или входа по текущей учётной записи Windows"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Пароль" Style="{StaticResource Muted}" Margin="0,0,0,2"/>
+                                <PasswordBox x:Name="PasswordInput" PasswordChanged="PasswordInput_PasswordChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Button Content="Загрузить метаданные" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding LoadMetadataCommand}" Margin="0,10,0,0"
+                                HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Margin="0,14,0,6">
+                        <TextBlock Text="Наборы сущностей" Style="{StaticResource SectionTitle}"/>
+                        <TextBox Text="{Binding TreeFilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Фильтр по имени набора — поиск по дереву метаданных"/>
+                    </StackPanel>
+
+                    <TreeView Grid.Row="2" x:Name="EntityTree"
+                              ItemsSource="{Binding EntitySets}"
+                              ItemContainerStyle="{StaticResource NodeTreeItem}"
+                              SelectedItemChanged="EntityTree_SelectedItemChanged"
+                              Background="Transparent" BorderThickness="0"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate DataType="{x:Type t:TreeNodeViewModel}" ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Glyph}" Margin="0,0,5,0" VerticalAlignment="Center"
+                                               Foreground="{StaticResource OrangeBrush}"/>
+                                    <TextBlock Text="{Binding Name}" FontFamily="Consolas" FontSize="12"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch"
+                          Background="{StaticResource LineBrush}"/>
+
+            <!-- ===== Правая колонка: редактор, URL, ответ ===== -->
+            <Grid Grid.Column="2" Margin="12,10,12,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Заголовок выбранного набора -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding EntityTitle}" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TopBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <!-- Строка URL и кнопки -->
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="{StaticResource CodeBgBrush}" CornerRadius="4" Padding="10,8">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <TextBlock Text="{Binding Url}" FontFamily="Consolas" FontSize="12"
+                                       Foreground="{StaticResource CodeTextBrush}" TextWrapping="NoWrap"/>
+                        </ScrollViewer>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+                        <Button Content="Копировать" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding CopyUrlCommand}" Click="CopyUrl_Click"
+                                ToolTip="Скопировать читаемый URL (с исходными символами фильтра)"/>
+                        <Button Content="Копировать для HTTP" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding CopyWireUrlCommand}" Click="CopyUrl_Click" Margin="6,0,0,0"
+                                ToolTip="Скопировать URL в том виде, в котором он уходит в сеть (после percent-кодирования)"/>
+                        <Button Content="Выполнить" Style="{StaticResource PrimaryButton}" Margin="6,0,0,0"
+                                Command="{Binding ExecuteCommand}"
+                                ToolTip="Выполнить GET-запрос и показать ответ сервера"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Вкладки редактора и ответа -->
+                <TabControl Grid.Row="2" Background="Transparent" BorderThickness="0,1,0,0"
+                            BorderBrush="{StaticResource LineBrush}">
+                    <TabItem Header="Запрос">
+                        <Grid>
+                            <!-- Пустое состояние -->
+                            <TextBlock Text="Выберите набор сущностей в дереве слева — редактор запроса появится здесь."
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13"
+                                       Foreground="{StaticResource MutedBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasEditor}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Visibility="{Binding HasEditor, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Margin="0,8,10,12">
+
+                                    <!-- ===== Режим ===== -->
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <TextBlock Text="Что запрашиваем" Style="{StaticResource SectionTitle}"/>
+                                            <ComboBox ItemsSource="{Binding Editor.Modes}"
+                                                      SelectedValue="{Binding Editor.Mode, Mode=TwoWay}"
+                                                      SelectedValuePath="Value" DisplayMemberPath="Display"
+                                                      MaxWidth="480" HorizontalAlignment="Left"/>
+                                            <TextBlock Text="{Binding Editor.ModeHint}" Style="{StaticResource Muted}"
+                                                       Margin="0,5,0,0"/>
+
+                                            <StackPanel Visibility="{Binding Editor.IsKeyMode, Converter={StaticResource BoolToVis}}"
+                                                        Margin="0,8,0,0">
+                                                <TextBlock Text="Значения ключевых полей" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                                <ItemsControl ItemsSource="{Binding Editor.KeyFields}"/>
+                                            </StackPanel>
+
+                                            <StackPanel Visibility="{Binding Editor.IsChildMode, Converter={StaticResource BoolToVis}}"
+                                                        Margin="0,8,0,0">
+                                                <TextBlock Text="Дочерняя коллекция" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                                <ComboBox ItemsSource="{Binding Editor.ChildCollections}"
+                                                          SelectedItem="{Binding Editor.ChildCollectionName, Mode=TwoWay}"
+                                                          MaxWidth="480" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+
+                                            <StackPanel Visibility="{Binding Editor.IsBinaryMode, Converter={StaticResource BoolToVis}}"
+                                                        Margin="0,8,0,0">
+                                                <TextBlock Text="Двоичное свойство" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                                <ComboBox ItemsSource="{Binding Editor.BinaryProperties}"
+                                                          SelectedItem="{Binding Editor.BinaryPropertyName, Mode=TwoWay}"
+                                                          MaxWidth="480" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- ===== $select ===== -->
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="$select — свойства в ответе"
+                                                           Style="{StaticResource SectionTitle}"/>
+                                                <Button Grid.Column="1" Content="Снять все"
+                                                        Style="{StaticResource SecondaryButton}"
+                                                        Command="{Binding ClearSelectionCommand}"
+                                                        Padding="8,2" FontSize="11"/>
+                                            </Grid>
+                                            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,6"
+                                                       Text="Ничего не отмечено — сервер вернёт все свойства. Стрелка ↑ добавляет свойство в $orderby."/>
+                                            <ItemsControl ItemsSource="{Binding Editor.Properties}" MaxHeight="260">
+                                                <ItemsControl.Template>
+                                                    <ControlTemplate TargetType="ItemsControl">
+                                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                                            <ItemsPresenter/>
+                                                        </ScrollViewer>
+                                                    </ControlTemplate>
+                                                </ItemsControl.Template>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- ===== $expand ===== -->
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <TextBlock Text="$expand — связанные сущности" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,6"
+                                                       Text="Отмеченные связи попадают в $expand по построенному пути; вложение ограничено четырьмя уровнями."/>
+                                            <TreeView ItemsSource="{Binding Editor.Navigations}"
+                                                      Background="Transparent" BorderThickness="0"
+                                                      MaxHeight="240"
+                                                      VirtualizingPanel.IsVirtualizing="True">
+                                                <TreeView.ItemContainerStyle>
+                                                    <Style TargetType="TreeViewItem">
+                                                        <Setter Property="IsExpanded" Value="True"/>
+                                                        <Setter Property="Padding" Value="1"/>
+                                                    </Style>
+                                                </TreeView.ItemContainerStyle>
+                                            </TreeView>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- ===== $filter ===== -->
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="$filter — условия отбора"
+                                                           Style="{StaticResource SectionTitle}"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,8,0">
+                                                    <RadioButton Content="И" GroupName="FilterJoin" Margin="0,0,6,0"
+                                                                 IsChecked="{Binding Editor.FilterJoin, Mode=TwoWay, Converter={StaticResource EnumEquals}, ConverterParameter=And}"/>
+                                                    <RadioButton Content="ИЛИ" GroupName="FilterJoin"
+                                                                 IsChecked="{Binding Editor.FilterJoin, Mode=TwoWay, Converter={StaticResource EnumEquals}, ConverterParameter=Or}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Content="Добавить условие"
+                                                        Style="{StaticResource SecondaryButton}"
+                                                        Command="{Binding AddFilterRuleCommand}"
+                                                        Padding="8,2" FontSize="11"/>
+                                            </Grid>
+
+                                            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,4"
+                                                       Text="Значение вводится как есть: строки и даты подставляются в кавычки, числа и логические — без кавычек."/>
+
+                                            <ItemsControl ItemsSource="{Binding Editor.FilterRules}"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- ===== $orderby ===== -->
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <TextBlock Text="$orderby — сортировка" Style="{StaticResource SectionTitle}"/>
+                                            <ItemsControl ItemsSource="{Binding Editor.OrderByRows}"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <ComboBox x:Name="OrderByPropertyInput" Width="240"
+                                                          ItemsSource="{Binding Editor.SortableProperties}"
+                                                          IsEditable="True" ToolTip="Свойство для сортировки"/>
+                                                <Button Content="Добавить" Style="{StaticResource SecondaryButton}"
+                                                        Margin="6,0,0,0" Padding="8,2" FontSize="11"
+                                                        Click="AddOrderBy_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- ===== Постраничность ===== -->
+                                    <Border Style="{StaticResource Card}"
+                                            Visibility="{Binding Editor.IsListMode, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="$skip / $top / $count — постраничность"
+                                                       Style="{StaticResource SectionTitle}"/>
+                                            <Grid Margin="0,2,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="$skip:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBox Grid.Column="1"
+                                                         Text="{Binding Editor.SkipText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Сколько записей пропустить (целое неотрицательное число)"/>
+                                                <TextBlock Grid.Column="2" Text="$top:" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                                                <TextBox Grid.Column="3"
+                                                         Text="{Binding Editor.TopText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Сколько записей вернуть"/>
+                                                <CheckBox Grid.Column="4" Content="$count=true" Margin="14,0,0,0"
+                                                          VerticalAlignment="Center"
+                                                          IsChecked="{Binding Editor.Count, Mode=TwoWay}"
+                                                          ToolTip="Запросить общее количество записей вместе с выборкой"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="Ответ сервера">
+                        <Grid Margin="0,8,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="{Binding ResponseInfo}" Style="{StaticResource Muted}"
+                                       Margin="0,0,0,6"
+                                       Visibility="{Binding ResponseInfo, Converter={StaticResource EmptyStringToVis}}"/>
+                            <Border Grid.Row="1" Background="{StaticResource CodeBgBrush}" CornerRadius="4">
+                                <TextBox Text="{Binding ResponseText, Mode=OneWay}" Style="{StaticResource CodeBox}"
+                                         VerticalScrollBarVisibility="Auto"
+                                         TextWrapping="NoWrap"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         FontFamily="Consolas"/>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+
+                <!-- Диагностика: ошибки и предупреждения -->
+                <Border Grid.Row="3" Margin="0,8,0,8" Padding="10,6"
+                        Background="#FFF8E8" BorderBrush="#F0D9A8" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding IssueSummary}" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                        <ItemsControl ItemsSource="{Binding Issues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource IssueText}" FontSize="12" Margin="0,1">
+                                        <Run Text="{Binding Icon, Mode=OneWay}"/>
+                                        <Run Text=" "/>
+                                        <Run Text="{Binding Message, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ===================== Строка состояния ===================== -->
+        <Border Grid.Row="2" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{StaticResource AccentBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStatusSuccess}" Value="True">
+                                    <Setter Property="Fill" Value="{StaticResource OkBrush}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                    <Setter Property="Fill" Value="{StaticResource ErrBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" Style="{StaticResource StatusText}"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="GET" FontFamily="Consolas" FontSize="11"
+                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

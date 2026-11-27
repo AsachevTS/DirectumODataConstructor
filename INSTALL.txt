@@ -1,0 +1,59 @@
+DirectumODataConstructor — быстрый старт
+========================================
+
+1. ПРОСТО ЗАПУСТИТЬ (самый быстрый путь)
+   -------------------------------------
+   Двойной клик по файлу:   release\DirectumODataConstructor.exe
+
+   Это self-contained single-file сборка: .NET устанавливать НЕ нужно,
+   ничего рядом с файлом лежать не должно. Требуется Windows 10/11 x64.
+   Windows SmartScreen на неподписанном файле может спросить
+   "Подробнее" -> "Выполнить в любом случае".
+
+2. УСТАНОВИТЬ С ЯРЛЫКАМИ (рабочее место)
+   -------------------------------------
+   Распакуйте архив, затем выполните:
+
+       install\install.cmd
+
+   Что произойдёт:
+     * exe копируется в %LOCALAPPDATA%\Programs\DirectumODataConstructor
+     * файл разблокируется (Unblock-File — снимается метка "из интернета")
+     * создаются ярлыки на Рабочем столе и в меню Пуск
+   Удаление:  install\install.cmd -Uninstall
+
+   Если PowerShell блокирует скрипт, запустите install.cmd ещё раз —
+   он сам вызывает install.ps1 с -ExecutionPolicy Bypass.
+
+3. СОБРАТЬ ИЗ ИСХОДНИКОВ
+   ---------------------
+   Нужен .NET SDK 8.0+ (Windows) или любая ОС с .NET SDK 8.
+
+       build.cmd      - сборка Release + прогон 185 тестов
+       run.cmd        - собрать и запустить приложение
+       publish.cmd    - self-contained single-file publish в publish\win-x64
+
+   Вручную:
+       dotnet build DirectumODataConstructor.sln -c Release
+       dotnet test  DirectumODataConstructor.sln -c Release
+
+4. ЧТО ВНУТРИ АРХИВА
+   -----------------
+   release\        готовый DirectumODataConstructor.exe (~66 МБ)
+   src\            исходники: Core, ViewModels, Wpf (net8.0-windows)
+   tests\          166 тестов Core + 19 тестов ViewModels
+   docs\           РУКОВОДСТВО.md — полное руководство пользователя
+   install\        установка: install.cmd + install.ps1
+   tools\          BindingCheck — служебная проверка биндингов XAML
+   prototype\      HTML-прототип интерфейса
+   README.md       сборка, запуск, тесты, публикация, установка
+   REQUIREMENTS.md техническое задание
+
+5. ЕСЛИ EXE НЕ ЗАПУСКАЕТСЯ
+   -----------------------
+   * "Windows protected your PC" -> Подробнее -> Выполнить в любом случае
+   * Файл скачан не полностью: исходный размер 66 440 704 байт,
+     SHA-256 указан в README.md (раздел "Контроль целостности")
+   * Антивирус удалил файл -> добавить папку в исключения
+   * Архив распакован "по одному файлу" -> распаковывать целиком,
+     exe должен лежать отдельно, зависимостей у него нет

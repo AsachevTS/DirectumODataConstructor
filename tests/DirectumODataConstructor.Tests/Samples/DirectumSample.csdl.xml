@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:DataServices>
+    <Schema Namespace="DirectumRX" Alias="DRX" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+
+      <EntityType Name="ISimpleDocument">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Name" Type="Edm.String" />
+        <Property Name="Created" Type="Edm.DateTimeOffset" Nullable="false" />
+        <Property Name="Modified" Type="Edm.DateTimeOffset" Nullable="false" />
+        <Property Name="HasVersions" Type="Edm.Boolean" Nullable="false" />
+        <Property Name="Subject" Type="Edm.String" />
+        <Property Name="Body" Type="Edm.Binary" />
+        <NavigationProperty Name="Author" Type="DRX.IEmployee" Nullable="false" />
+        <NavigationProperty Name="DocumentKind" Type="DRX.IDocumentKind" />
+        <NavigationProperty Name="Versions" Type="Collection(DRX.IElectronicDocumentVersion)" />
+        <NavigationProperty Name="ChildDocuments" Type="Collection(DRX.ISimpleDocument)" />
+      </EntityType>
+
+      <EntityType Name="ISupAgreement" BaseType="DRX.ISimpleDocument">
+        <Property Name="Number" Type="Edm.String" />
+        <Property Name="Amount" Type="Edm.Decimal" />
+        <NavigationProperty Name="LeadingDocument" Type="DRX.ISimpleDocument" />
+      </EntityType>
+
+      <EntityType Name="ISimpleDocumentWithKind" BaseType="DRX.ISimpleDocument">
+        <Property Name="KindCode" Type="Edm.String" />
+      </EntityType>
+
+      <EntityType Name="IEmployee">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Name" Type="Edm.String" />
+        <Property Name="Hired" Type="Edm.Date" />
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false" />
+        <NavigationProperty Name="Department" Type="DRX.IDepartment" />
+        <Property Name="PersonalPhoto" Type="Edm.Binary" />
+      </EntityType>
+
+      <EntityType Name="IDepartment">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Name" Type="Edm.String" />
+      </EntityType>
+
+      <EntityType Name="IDocumentKind">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Name" Type="Edm.String" />
+      </EntityType>
+
+      <EntityType Name="IElectronicDocumentVersion">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Number" Type="Edm.Int32" Nullable="false" />
+        <Property Name="Body" Type="Edm.Binary" />
+      </EntityType>
+
+      <!-- BaseType отсутствует в модели: безопасный отказ, а не исключение. -->
+      <EntityType Name="IOrphan" BaseType="DRX.INonExistentBase">
+        <Property Name="Id" Type="Edm.Int64" />
+        <Property Name="Name" Type="Edm.String" />
+      </EntityType>
+
+      <!-- Циклическое наследование: обход обязан завершиться. -->
+      <EntityType Name="ICycleA" BaseType="DRX.ICycleB">
+        <Property Name="A" Type="Edm.String" />
+      </EntityType>
+      <EntityType Name="ICycleB" BaseType="DRX.ICycleA">
+        <Property Name="B" Type="Edm.String" />
+      </EntityType>
+
+      <ComplexType Name="Money">
+        <Property Name="Amount" Type="Edm.Decimal" />
+        <Property Name="Currency" Type="Edm.String" />
+      </ComplexType>
+
+      <EntityContainer Name="Container">
+        <EntitySet Name="ISimpleDocuments" EntityType="DRX.ISimpleDocument">
+          <NavigationPropertyBinding Path="Author" Target="IEmployees" />
+          <NavigationPropertyBinding Path="DocumentKind" Target="IDocumentKinds" />
+          <NavigationPropertyBinding Path="Versions" Target="IElectronicDocumentVersionss" />
+          <NavigationPropertyBinding Path="ChildDocuments" Target="ISimpleDocumentWithKinds" />
+        </EntitySet>
+
+        <EntitySet Name="ISupAgreements" EntityType="DRX.ISupAgreement">
+          <NavigationPropertyBinding Path="Author" Target="IEmployees" />
+          <NavigationPropertyBinding Path="Versions" Target="IElectronicDocumentVersionss" />
+          <NavigationPropertyBinding Path="LeadingDocument" Target="ISimpleDocuments" />
+        </EntitySet>
+
+        <EntitySet Name="ISimpleDocumentWithKinds" EntityType="DRX.ISimpleDocumentWithKind">
+          <NavigationPropertyBinding Path="Author" Target="IEmployees" />
+        </EntitySet>
+
+        <EntitySet Name="IEmployees" EntityType="DRX.IEmployee">
+          <NavigationPropertyBinding Path="Department" Target="IDepartments" />
+        </EntitySet>
+
+        <EntitySet Name="IDepartments" EntityType="DRX.IDepartment" />
+        <EntitySet Name="IDocumentKinds" EntityType="DRX.IDocumentKind" />
+
+        <!-- Техническое имя сохранено как есть, без «облагороживания». -->
+        <EntitySet Name="IElectronicDocumentVersionss" EntityType="DRX.IElectronicDocumentVersion" />
+      </EntityContainer>
+    </Schema>
+
+    <Schema Namespace="DirectumRX.Additional" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <!-- Одинаковое короткое имя в другом Namespace. -->
+      <EntityType Name="ISimpleDocument">
+        <Key>
+          <PropertyRef Name="Id" />
+        </Key>
+        <Property Name="Id" Type="Edm.Int64" Nullable="false" />
+        <Property Name="Name" Type="Edm.String" />
+      </EntityType>
+
+      <EntityContainer Name="AdditionalContainer">
+        <EntitySet Name="ISimpleDocumentsExtra" EntityType="DirectumRX.Additional.ISimpleDocument" />
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

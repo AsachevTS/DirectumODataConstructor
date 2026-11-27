@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="DirectumODataConstructor.Core.Metadata" />
+    <Using Include="DirectumODataConstructor.Core.Query" />
+    <Using Include="DirectumODataConstructor.Core.Url" />
+    <Using Include="DirectumODataConstructor.Core.Serialization" />
+    <Using Include="DirectumODataConstructor.Core.Validation" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DirectumODataConstructor.Core/DirectumODataConstructor.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Samples\DirectumSample.csdl.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DirectumODataConstructor.Wpf</RootNamespace>
+    <AssemblyName>DirectumODataConstructor</AssemblyName>
+    <Product>Directum RX — конструктор OData-запросов</Product>
+    <Version>1.0.0</Version>
+    <Company>SYNTX.AI</Company>
+    <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
+    <!-- Позволяет выполнять компиляцию WPF-проекта на не-Windows машинах (проверка сборки в CI на Linux). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DirectumODataConstructor.ViewModels\DirectumODataConstructor.ViewModels.csproj" />
+  </ItemGroup>
+
+</Project>
