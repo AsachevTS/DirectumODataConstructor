@@ -181,7 +181,7 @@ public sealed class QueryEditorViewModel : ObservableObject
     public IReadOnlyList<string> FilterableProperties =>
         _allProperties.Where(p => !p.IsBinary).Select(p => p.Name).ToList();
 
-    public IReadOnlyList<string> FilterOperators => FilterRuleViewModel.Operators;
+    public IReadOnlyList<FilterOperator> FilterOperators => FilterRuleViewModel.Operators;
 
     public event EventHandler? Changed;
 

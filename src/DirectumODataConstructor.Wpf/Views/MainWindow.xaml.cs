@@ -76,30 +76,4 @@ public partial class MainWindow : Window
             ViewModel?.Editor?.RemoveOrderBy(row);
         }
     }
-
-    // ---------- Копирование URL ----------
-
-    /// <summary>
-    /// Команда уже выполнилась и записала результат в LastCopied — остаётся положить его в буфер обмена.
-    /// Разделено так, чтобы сам факт копирования не зависел от UI и покрывался тестами ViewModels.
-    /// </summary>
-    private void CopyUrl_Click(object sender, RoutedEventArgs e)
-    {
-        var value = ViewModel?.LastCopied;
-        if (string.IsNullOrEmpty(value)) return;
-
-        try
-        {
-            Clipboard.SetText(value);
-        }
-        catch (Exception)
-        {
-            // Буфер обмена может быть занят другим процессом — не прерываем работу окна.
-            MessageBox.Show(this,
-                "Не удалось скопировать в буфер обмена. Попробуйте ещё раз.",
-                "Конструктор OData-запросов",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-        }
-    }
 }

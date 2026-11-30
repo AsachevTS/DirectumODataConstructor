@@ -10,6 +10,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Directum RX — конструктор OData-запросов"
+        Icon="/Assets/app.ico"
         Height="860" Width="1440"
         MinHeight="620" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
@@ -86,7 +87,10 @@
                         <ComboBox Grid.Column="1" Margin="0,0,4,0"
                                   ItemsSource="{Binding DataContext.Editor.FilterOperators,
                                                 RelativeSource={RelativeSource AncestorType=Window}}"
-                                  SelectedItem="{Binding Operator, Mode=TwoWay}"/>
+                                  DisplayMemberPath="Display"
+                                  SelectedValuePath="Code"
+                                  SelectedValue="{Binding Operator, Mode=TwoWay}"
+                                  ToolTip="Оператор сравнения: в списке название, в запрос уходит код OData (eq, ne, gt, ge, lt, le) или функция (startswith, contains, endswith)"/>
 
                         <TextBox Grid.Column="2" Margin="0,0,4,0"
                                  Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -300,10 +304,10 @@
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
                         <Button Content="Копировать" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding CopyUrlCommand}" Click="CopyUrl_Click"
+                                Command="{Binding CopyUrlCommand}"
                                 ToolTip="Скопировать читаемый URL (с исходными символами фильтра)"/>
                         <Button Content="Копировать для HTTP" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding CopyWireUrlCommand}" Click="CopyUrl_Click" Margin="6,0,0,0"
+                                Command="{Binding CopyWireUrlCommand}" Margin="6,0,0,0"
                                 ToolTip="Скопировать URL в том виде, в котором он уходит в сеть (после percent-кодирования)"/>
                         <Button Content="Выполнить" Style="{StaticResource PrimaryButton}" Margin="6,0,0,0"
                                 Command="{Binding ExecuteCommand}"
@@ -507,14 +511,100 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="{Binding ResponseInfo}" Style="{StaticResource Muted}"
-                                       Margin="0,0,0,6"
-                                       Visibility="{Binding ResponseInfo, Converter={StaticResource EmptyStringToVis}}"/>
+
+                            <!-- Слева статус ответа, справа переключатель вида -->
+                            <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0" Text="{Binding ResponseInfo}" Style="{StaticResource Muted}"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Margin="0,0,10,0"
+                                           Visibility="{Binding ResponseInfo, Converter={StaticResource EmptyStringToVis}}"/>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="Вид:" Style="{StaticResource Muted}"
+                                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+                                    <Button Content="Авто" Command="{Binding FormatAutoCommand}"
+                                            ToolTip="Определить формат по содержимому: JSON или XML развернётся с отступами">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                <Setter Property="Padding" Value="8,2"/>
+                                                <Setter Property="FontSize" Value="11"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFormatAuto}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <Button Content="JSON" Command="{Binding FormatJsonCommand}" Margin="4,0,0,0"
+                                            ToolTip="Развернуть JSON с отступами и переводами строк">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                <Setter Property="Padding" Value="8,2"/>
+                                                <Setter Property="FontSize" Value="11"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFormatJson}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <Button Content="XML" Command="{Binding FormatXmlCommand}" Margin="4,0,0,0"
+                                            ToolTip="Развернуть XML с отступами и переводами строк">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                <Setter Property="Padding" Value="8,2"/>
+                                                <Setter Property="FontSize" Value="11"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFormatXml}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <Button Content="Как есть" Command="{Binding FormatPlainCommand}" Margin="4,0,0,0"
+                                            ToolTip="Показать ответ ровно в том виде, в котором он пришёл по сети (одной строкой)">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                <Setter Property="Padding" Value="8,2"/>
+                                                <Setter Property="FontSize" Value="11"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFormatPlain}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
                             <Border Grid.Row="1" Background="{StaticResource CodeBgBrush}" CornerRadius="4">
+                                <!-- Перенос по словам: длинные строки не уезжают за край окна -->
                                 <TextBox Text="{Binding ResponseText, Mode=OneWay}" Style="{StaticResource CodeBox}"
                                          VerticalScrollBarVisibility="Auto"
-                                         TextWrapping="NoWrap"
-                                         HorizontalScrollBarVisibility="Auto"
+                                         TextWrapping="Wrap"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         AcceptsReturn="True"
                                          FontFamily="Consolas"/>
                             </Border>
                         </Grid>
@@ -551,6 +641,8 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
                     <Ellipse.Style>
@@ -571,6 +663,13 @@
                            TextTrimming="CharacterEllipsis"/>
                 <TextBlock Grid.Column="2" Text="GET" FontFamily="Consolas" FontSize="11"
                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+
+                <!-- Разработчик приложения -->
+                <Border Grid.Column="3" Width="1" Margin="12,1,12,1"
+                        Background="{StaticResource LineBrush}"/>
+                <TextBlock Grid.Column="4" Text="Разработчик приложения: Асачёв Т.С."
+                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                           VerticalAlignment="Center"/>
             </Grid>
         </Border>
     </Grid>

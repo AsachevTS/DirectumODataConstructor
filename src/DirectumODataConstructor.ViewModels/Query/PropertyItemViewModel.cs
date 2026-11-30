@@ -120,9 +120,21 @@ public sealed class FilterRuleViewModel : ObservableObject
 
     private readonly Action? _onChanged;
 
-    public static IReadOnlyList<string> Operators { get; } = new[]
+    /// <summary>
+    /// Операторы $filter. Пользователь видит русское название, в выражение попадает код OData,
+    /// поэтому в списке не приходится разбираться, чем «ge» отличается от «gt».
+    /// </summary>
+    public static IReadOnlyList<FilterOperator> Operators { get; } = new[]
     {
-        "eq", "ne", "gt", "ge", "lt", "le", "startswith", "contains", "endswith",
+        new FilterOperator("eq", "Равно", "Точное совпадение: Сумма eq 100"),
+        new FilterOperator("ne", "Не равно", "Не совпадает: Статус ne 'Черновик'"),
+        new FilterOperator("gt", "Больше", "Строго больше: Дата gt 2024-01-01"),
+        new FilterOperator("ge", "Больше или равно", "Строго больше либо равно: Сумма ge 100"),
+        new FilterOperator("lt", "Меньше", "Строго меньше: Сумма lt 100"),
+        new FilterOperator("le", "Меньше или равно", "Строго меньше либо равно: Сумма le 100"),
+        new FilterOperator("startswith", "Начинается с", "Функция: startswith(Тема, 'Договор')"),
+        new FilterOperator("contains", "Содержит", "Функция: contains(Тема, 'акт')"),
+        new FilterOperator("endswith", "Заканчивается на", "Функция: endswith(Тема, '.pdf')"),
     };
 
     public string Property

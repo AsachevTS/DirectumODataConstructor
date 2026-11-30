@@ -37,29 +37,43 @@ public sealed class MainViewModel : ObservableObject
     private string _statusMessage = "Укажите адрес $metadata и нажмите «Загрузить метаданные».";
     private StatusKind _statusKind = StatusKind.Info;
     private bool _isBusy;
-    private string _responseText = string.Empty;
     private string _responseInfo = string.Empty;
     private string _metadataSummary = string.Empty;
     private MetadataModel? _model;
     private ServiceAddress? _address;
 
+    private readonly IClipboardService? _clipboard;
+    private string _rawResponse = string.Empty;
+    private ResponseFormat _viewFormat = ResponseFormat.Auto;
+
     /// <param name="gateway">Сеть.</param>
     /// <param name="deployment">
     /// Развёртывание приложения. Необязательно: без него кнопка установки недоступна,
-    /// а модели представления в тестах не нужен Windows.
+    /// а моделям представления в тестах не нужен Windows.
     /// </param>
-    public MainViewModel(IODataGateway gateway, IDeploymentHost? deployment = null)
+    /// <param name="clipboard">
+    /// Буфер обмена. Без него команды копирования не падают, а просто сообщают,
+    /// что копирование недоступно — так модель остаётся платформенно независимой.
+    /// </param>
+    public MainViewModel(IODataGateway gateway, IDeploymentHost? deployment = null,
+        IClipboardService? clipboard = null)
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _deployment = deployment;
+        _clipboard = clipboard;
 
         LoadMetadataCommand = new AsyncRelayCommand(LoadMetadataAsync, () => !IsBusy, OnCommandError);
         ExecuteCommand = new AsyncRelayCommand(ExecuteAsync, () => CanExecute, OnCommandError);
-        CopyUrlCommand = new RelayCommand(_ => LastCopied = Url, () => !string.IsNullOrEmpty(Url));
-        CopyWireUrlCommand = new RelayCommand(_ => LastCopied = WireUrl, () => !string.IsNullOrEmpty(WireUrl));
+        CopyUrlCommand = new RelayCommand(_ => CopyUrl(), () => !string.IsNullOrEmpty(Url));
+        CopyWireUrlCommand = new RelayCommand(_ => CopyWireUrl(), () => !string.IsNullOrEmpty(WireUrl));
         AddFilterRuleCommand = new RelayCommand(_ => Editor?.AddFilterRule(), () => Editor is not null);
         ClearSelectionCommand = new RelayCommand(_ => Editor?.SelectNone(), () => Editor is not null);
         InstallCommand = new RelayCommand(_ => InstallApplication(), () => CanInstall);
+
+        FormatAutoCommand = new RelayCommand(_ => ViewFormat = ResponseFormat.Auto);
+        FormatPlainCommand = new RelayCommand(_ => ViewFormat = ResponseFormat.Plain);
+        FormatJsonCommand = new RelayCommand(_ => ViewFormat = ResponseFormat.Json);
+        FormatXmlCommand = new RelayCommand(_ => ViewFormat = ResponseFormat.Xml);
     }
 
     public ConnectionViewModel Connection { get; } = new();
@@ -73,6 +87,12 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand CopyWireUrlCommand { get; }
     public RelayCommand AddFilterRuleCommand { get; }
     public RelayCommand ClearSelectionCommand { get; }
+
+    /// <summary>Переключатели вида панели «Ответ сервера»: авто, как есть, JSON, XML.</summary>
+    public RelayCommand FormatAutoCommand { get; }
+    public RelayCommand FormatPlainCommand { get; }
+    public RelayCommand FormatJsonCommand { get; }
+    public RelayCommand FormatXmlCommand { get; }
 
     /// <summary>«Установить на компьютер»: разворачивает копию приложения и создаёт ярлык.</summary>
     public RelayCommand InstallCommand { get; }
@@ -133,6 +153,43 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Последнее скопированное значение — для строки состояния.</summary>
     public string LastCopied { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Копирует адрес в буфер обмена. Копирование делает сама модель, а не обработчик клика:
+    /// иначе нажатие не даёт эффекта, если Click сработал раньше команды или команда была недоступна.
+    /// </summary>
+    private void CopyUrl() => CopyToClipboard(Url, "Полный URL скопирован в буфер обмена.");
+
+    private void CopyWireUrl() =>
+        CopyToClipboard(WireUrl, "URL с литералами для HTTP-клиента скопирован в буфер обмена.");
+
+    private void CopyToClipboard(string? value, string successMessage)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            SetStatus("Копировать нечего: адрес запроса пуст.", StatusKind.Error);
+            return;
+        }
+
+        var previous = LastCopied;
+        LastCopied = value;
+        if (previous != value) Raise(nameof(LastCopied));
+
+        if (_clipboard is null)
+        {
+            SetStatus("Буфер обмена недоступен в этой среде.", StatusKind.Error);
+            return;
+        }
+
+        if (_clipboard.TrySetText(value))
+        {
+            SetStatus(successMessage, StatusKind.Success);
+        }
+        else
+        {
+            SetStatus("Буфер обмена занят другим приложением — повторите нажатие.", StatusKind.Error);
+        }
+    }
 
     public string TreeFilterText
     {
@@ -224,10 +281,39 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _metadataSummary, value);
     }
 
-    public string ResponseText
+    /// <summary>
+    /// Как показывать тело ответа: как пришло, с отступами JSON или с отступами XML.
+    /// Значение «авто» (по умолчанию) распознаёт формат по содержимому.
+    /// </summary>
+    public ResponseFormat ViewFormat
     {
-        get => _responseText;
-        private set => SetProperty(ref _responseText, value);
+        get => _viewFormat;
+        set
+        {
+            if (!SetProperty(ref _viewFormat, value)) return;
+            Raise(nameof(ResponseText), nameof(IsFormatAuto), nameof(IsFormatPlain),
+                nameof(IsFormatJson), nameof(IsFormatXml));
+        }
+    }
+
+    public bool IsFormatAuto => ViewFormat == ResponseFormat.Auto;
+    public bool IsFormatPlain => ViewFormat == ResponseFormat.Plain;
+    public bool IsFormatJson => ViewFormat == ResponseFormat.Json;
+    public bool IsFormatXml => ViewFormat == ResponseFormat.Xml;
+
+    /// <summary>
+    /// Тело ответа в выбранном виде. Хранится сырым, а форматирование применяется на чтение:
+    /// переключение вида не требует повторного запроса к серверу.
+    /// </summary>
+    public string ResponseText => ResponseFormatter.Apply(_rawResponse, ViewFormat);
+
+    /// <summary>Сырое тело ответа — без отступов, ровно как пришло по сети.</summary>
+    public string RawResponse => _rawResponse;
+
+    private void SetResponse(string? body)
+    {
+        _rawResponse = body ?? string.Empty;
+        Raise(nameof(ResponseText), nameof(RawResponse));
     }
 
     public string ResponseInfo
@@ -301,14 +387,14 @@ public sealed class MainViewModel : ObservableObject
             if (!outcome.IsSuccess)
             {
                 SetStatus(Describe(outcome.Failure, "Запрос завершился ошибкой."), StatusKind.Error);
-                ResponseText = outcome.HasBody ? outcome.Body : string.Empty;
+                SetResponse(outcome.HasBody ? outcome.Body : string.Empty);
                 ResponseInfo = outcome.StatusCode is null ? string.Empty : $"HTTP {outcome.StatusCode}";
                 return;
             }
 
-            ResponseText = outcome.IsBinary
+            SetResponse(outcome.IsBinary
                 ? $"Двоичный ответ: {outcome.BytesCounted:N0} байт. Содержимое не отображается."
-                : outcome.Body;
+                : outcome.Body);
             ResponseInfo = $"HTTP {outcome.StatusCode} · {outcome.BytesCounted:N0} байт · {outcome.Duration.TotalMilliseconds:F0} мс";
             SetStatus($"Запрос выполнен: HTTP {outcome.StatusCode}.", StatusKind.Success);
         }
